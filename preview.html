@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Diary</title>
+
+<style>
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(135deg,#ffd600,#ffea00);
+    min-height:100vh;
+}
+
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:30px;
+    background:white;
+    border-radius:25px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.2);
+    position:relative;
+    z-index:1;
+}
+
+h1{
+    text-align:center;
+    color:#ff8f00;
+}
+
+p{
+    color:#000000;
+    text-align: center;
+}
+
+input, textarea{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border-radius:12px;
+    border:none;
+    background:#fffde7;
+}
+
+button{
+    background:#ffb300;
+    border:none;
+    padding:10px 20px;
+    border-radius:12px;
+    cursor:pointer;
+    margin-top:10px;
+}
+
+button:hover{
+    background:#ff6f00;
+    color:white;
+}
+
+.hidden{ display:none; }
+
+.card{
+    background:#fff176;
+    padding:20px;
+    border-radius:20px;
+    margin-top:20px;
+    position:relative;
+    padding-bottom:110px; /* reserve space for bottom-left image */
+}
+
+/* Center page content vertically */
+body{ display:flex; align-items:center; justify-content:center; }
+
+/* Display text fade */
+#displayText{ opacity:0; transition: opacity 900ms ease; }
+.card.show #displayText{ opacity:1; }
+
+/* Unmute button */
+#unmuteBtn{
+    position:fixed;
+    top:16px;
+    right:16px;
+    z-index:2;
+    background:rgba(255,179,0,0.9);
+    border:none;
+    padding:8px 10px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+#unmuteBtn.hidden{ display:none; }
+
+/* Diary image (bottom-left inside card) */
+.diary-image{
+    position:absolute;
+    left:12px;
+    bottom:12px;
+    width:80px;
+    height:80px;
+    object-fit:cover;
+    border-radius:10px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.2);
+}
+
+@media (max-width:420px){
+    .diary-image{ width:64px; height:64px; left:10px; bottom:10px; }
+}
+
+/* Video background */
+#bgVideo{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    z-index:-1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bgVideo{ display:none; }
+}
+
+
+</style>
+</head>
+<body>
+
+<video id="bgVideo" autoplay loop playsinline>
+    <source src="SaveClip.App_AQNJFcJrwcUhzb-pamGsBMg6zmqgO9fgZZMoR8IWOlzVtMzGljXa47s9YVLDgMe9frgnJU5SeEy54TTpYWSTtadZ.mp4" type="video/mp4">
+    <!-- Place a file named 'background.mp4' next to preview.html or update the src to your video path -->
+</video>
+
+<button id="unmuteBtn" title="เปิด/ปิดเสียง">🔊</button>
+
+<div class="container">
+
+<h1>Congrats naja</h1>
+<p>นี้พิมพ์เองกับมือเลยเด้ออ อ่านให้สนุกนะแล้วก็ในอนาคตถ้าดัง,รวย ก็อย่าลืมกันนะ อิอิ</p>
+
+<!-- LOGIN -->
+<div id="loginSection">
+    <input type="text" id="username" placeholder="ชื่อ">
+    <input type="password" id="password" placeholder="รหัสผ่าน">
+    <button onclick="login()">เข้าสู่ระบบ</button>
+</div>
+
+<!-- ADMIN -->
+<div id="adminPanel" class="hidden">
+    <h3>👑 เขียนไดอารี่ให้:</h3>
+    <select id="targetUser"></select>
+
+    <textarea id="adminText" placeholder="เขียนข้อความ..."></textarea>
+    <button onclick="saveDiary()">บันทึก</button>
+    <button onclick="deleteDiary()" style="background:#e53935;color:white;">ลบข้อความนี้</button>
+    <div style="margin-top:12px;">
+        <button id="notifBtn" onclick="toggleAdminNotifs()">🔔 แจ้งเตือน (<span id="notifCount">0</span>)</button>
+    </div>
+
+    <div id="adminNotifs" class="hidden" style="margin-top:12px;background:#fff3e0;padding:12px;border-radius:12px;">
+        <h4>ข้อความจากผู้ใช้ (ไม่ระบุชื่อ)</h4>
+        <div id="notifList">ยังไม่มีข้อความ</div>
+        <button onclick="clearNotifs()" style="margin-top:8px;background:#e53935;color:white;">ล้างทั้งหมด</button>
+    </div>
+</div>
+
+<!-- DISPLAY -->
+<div id="diarySection" class="hidden">
+    <div class="card">
+        <h3 id="title"></h3>
+        <div id="displayText"></div>
+        <img id="diaryImage" class="diary-image" src="20240524_075159378_iOS.jpg" alt="รูปประกอบ">
+    </div>
+    <button onclick="logout()">ออกจากระบบ</button>
+    <button id="nextBtn" onclick="goToMessages()">หน้าถัดไป</button>
+</div>
+
+<!-- MESSAGE (anonymous) -->
+<div id="messageSection" class="hidden">
+    <div class="container">
+        <h2>ส่งข้อความถึงหมูพี (ไม่ระบุชื่อ)</h2>
+        <p>จะพิมพ์หรือไม่พิมพ์ก็ได้นะแต่ถ้าพิมพ์ก็ดีนะ 😉</p>
+        <input type="text" id="anonName" placeholder="ใส่ชื่อ (ถ้าต้องการ)">
+        <textarea id="anonText" placeholder="ข้อความของคุณ..."></textarea>
+        <button onclick="sendAnonMessage()">ส่งข้อความ</button>
+        <button onclick="backToDiary()">กลับ</button>
+    </div>
+</div>
+
+</div>
+
+<script>
+// ===== USERS =====
+const users={
+    "pee":{password:"admin4263",role:"admin"},
+    "แกงส้ม":{password:"0000",role:"friend"},
+    "โซดา":{password:"1111",role:"friend"},
+    "ราเชน":{password:"1111",role:"friend"},
+    "อุ้ม":{password:"1111",role:"friend"},
+    "ริเชียร์":{password:"1111",role:"friend"},
+    "แพรว":{password:"1111",role:"friend"},
+    "เกม":{password:"1111",role:"friend"},
+    "ห้า":{password:"1111",role:"friend"},
+    "ชิ":{password:"1111",role:"friend"},
+    "ตั้น":{password:"1111",role:"friend"},
+    "อิฐ":{password:"1111",role:"friend"},
+    "โฟโมสต์":{password:"1111",role:"friend"},
+    "ฟ้า":{password:"1111",role:"friend"},
+    "ลูกตาล":{password:"1111",role:"friend"},
+    "หนมจีน":{password:"1111",role:"friend"},
+    "โชกุน":{password:"1111",role:"friend"},
+    "แพน":{password:"1111",role:"friend"},
+    "ตอง":{password:"1111",role:"friend"},
+    "โฟโมส":{password:"1111",role:"friend"},
+    "เนย":{password:"1111",role:"friend"},
+    "ไมค์":{password:"1111",role:"friend"},
+    "เชค":{password:"1111",role:"friend"},
+    "ตาร์":{password:"1111",role:"friend"},
+    "บัส":{password:"1111",role:"friend"},
+    "ยาสุมิน":{password:"1111",role:"friend"},
+    "เจฟ":{password:"1111",role:"friend"},
+    "แก้ม":{password:"1111",role:"friend"},
+    "ไอซ์":{password:"1111",role:"friend"},
+    "ครีม":{password:"1111",role:"friend"},
+    "มิก":{password:"1111",role:"friend"},
+    "พลอย":{password:"1111",role:"friend"},
+    "พีช":{password:"1111",role:"friend"},
+    "ดรีม":{password:"1111",role:"friend"},
+    "จ๊ะ":{password:"1111",role:"friend"},
+    "ภูมิ":{password:"1111",role:"friend"},
+    "ป๋อ":{password:"1111",role:"friend"},
+    "ปาล์ม":{password:"1111",role:"friend"},
+    "เตอร์":{password:"1111",role:"friend"},
+    "มิ้ว":{password:"1111",role:"friend"},
+    "โดนัท":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"},
+    // "soda":{password:"1111",role:"friend"}
+};
+
+let currentUser="";
+
+// ===== LOGIN =====
+function login(){
+    const user=document.getElementById("username").value;
+    const pass=document.getElementById("password").value;
+
+    if(users[user] && users[user].password===pass){
+        currentUser=user;
+        document.getElementById("loginSection").classList.add("hidden");
+        document.getElementById("diarySection").classList.remove("hidden");
+
+        if(users[user].role==="admin"){
+            document.getElementById("adminPanel").classList.remove("hidden");
+            setupAdmin();
+        }
+
+        // Try to enable/play video audio on this user interaction (may be blocked by browser if autoplay policy forbids)
+        try{
+            const v = document.getElementById('bgVideo');
+            if(v){ v.muted = false; v.play().catch(()=>{}); }
+        }catch(e){}
+
+        loadDiary(user);
+    }else{
+        alert("ชื่อหรือรหัสไม่ถูกต้อง");
+    }
+}
+
+// ===== SETUP ADMIN DROPDOWN =====
+function setupAdmin(){
+    const select=document.getElementById("targetUser");
+    select.innerHTML="";
+
+    for(let user in users){
+        if(users[user].role==="friend"){
+            let option=document.createElement("option");
+            option.value=user;
+            option.textContent=user;
+            select.appendChild(option);
+        }
+    }
+}
+
+// ===== SAVE DIARY (แยกตามชื่อ) =====
+function saveDiary(){
+    const target=document.getElementById("targetUser").value;
+    const text=document.getElementById("adminText").value;
+
+    localStorage.setItem("diary_"+target,text);
+    alert("บันทึกแล้ว 💛");
+
+    loadDiary(target);
+}
+
+// ===== LOAD DIARY =====
+function loadDiary(user){
+    const text=localStorage.getItem("diary_"+user);
+
+    const title = document.getElementById("title");
+    const display = document.getElementById("displayText");
+    const card = display.closest('.card');
+
+    title.innerText = "ข้อความถึง "+user;
+    // prepare for fade-in
+    if(card) card.classList.remove('show');
+    // Remove any block <p> tags so they don't appear as separate blocks/pages.
+    // Convert <br> to newlines, strip <p> tags and trim whitespace.
+    let out = text ? text.replace(/<br\s*\/?/gi,'\n').replace(/<\/?p>/gi,' ').trim() : '';
+    if(!out) out = 'ยังไม่มีข้อความ';
+    display.innerText = out;
+    // trigger fade after a short delay so transition runs
+    setTimeout(()=>{ if(card) card.classList.add('show'); }, 50);
+}
+
+// ===== DELETE =====
+function deleteDiary(){
+    const target=document.getElementById("targetUser").value;
+    localStorage.removeItem("diary_"+target);
+    alert("ลบแล้วเรียบร้อย");
+    loadDiary(target);
+}
+
+// ===== LOGOUT =====
+function logout(){
+    location.reload();
+}
+
+// Pause/hide background video when user prefers reduced motion
+(function(){
+    const v = document.getElementById('bgVideo');
+    if(!v) return;
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        v.pause();
+        v.style.display = 'none';
+    }
+})();
+
+// Unmute button behavior
+(function(){
+    const btn = document.getElementById('unmuteBtn');
+    const v = document.getElementById('bgVideo');
+    if(!btn || !v) return;
+
+    // If video is already muted or autoplay blocked, show the button so user can enable sound
+    btn.addEventListener('click', function(){
+        try{ v.muted = !v.muted; v.play().catch(()=>{}); }catch(e){}
+        btn.textContent = v.muted ? '🔇' : '🔊';
+    });
+
+    // Hide button if reduced-motion preference requests hiding video
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        btn.classList.add('hidden');
+    }
+})();
+
+// ---------------- Anonymous messaging + admin notifications ----------------
+function getAnonMessages(){
+    try{ return JSON.parse(localStorage.getItem('anon_messages')||'[]'); }catch(e){ return []; }
+}
+function saveAnonMessages(arr){
+    localStorage.setItem('anon_messages', JSON.stringify(arr||[]));
+    updateNotifCount();
+}
+
+function goToMessages(){
+    document.getElementById('diarySection').classList.add('hidden');
+    document.getElementById('messageSection').classList.remove('hidden');
+}
+function backToDiary(){
+    document.getElementById('messageSection').classList.add('hidden');
+    document.getElementById('diarySection').classList.remove('hidden');
+}
+
+function sendAnonMessage(){
+    const name = document.getElementById('anonName').value.trim();
+    const text = document.getElementById('anonText').value.trim();
+    if(!text){ alert('กรุณาพิมพ์ข้อความ'); return; }
+    const msgs = getAnonMessages();
+    msgs.push({ text:text, name: name||null, timestamp: Date.now(), read:false });
+    saveAnonMessages(msgs);
+    alert('ส่งข้อความแล้ว ขอบคุณนะ');
+    document.getElementById('anonText').value = '';
+    document.getElementById('anonName').value = '';
+    backToDiary();
+    // If admin panel is open, refresh list
+    try{ if(!document.getElementById('adminPanel').classList.contains('hidden')) renderAdminNotifs(); }catch(e){}
+}
+
+function updateNotifCount(){
+    const msgs = getAnonMessages();
+    const unread = msgs.filter(m=>!m.read).length;
+    const counter = document.getElementById('notifCount');
+    if(counter) counter.innerText = unread;
+    const btn = document.getElementById('notifBtn');
+    if(btn) btn.style.background = unread>0 ? '#ffd54f' : '';
+}
+
+function toggleAdminNotifs(){
+    const el = document.getElementById('adminNotifs');
+    if(!el) return;
+    if(el.classList.contains('hidden')){ renderAdminNotifs(); el.classList.remove('hidden'); }
+    else { el.classList.add('hidden'); }
+}
+
+function renderAdminNotifs(){
+    const list = document.getElementById('notifList');
+    const msgs = getAnonMessages() || [];
+    if(!list) return;
+    if(msgs.length===0){ list.innerText = 'ยังไม่มีข้อความ'; updateNotifCount(); return; }
+    list.innerHTML = '';
+    // show newest first
+    for(let i=msgs.length-1;i>=0;i--){
+        const m = msgs[i];
+        const item = document.createElement('div');
+        item.style.padding = '8px';
+        item.style.borderBottom = '1px solid rgba(0,0,0,0.06)';
+        item.style.cursor = 'pointer';
+        const ts = new Date(m.timestamp).toLocaleString();
+        item.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:13px;color:#222">${ts}</div><div style="font-size:14px">${m.read? '' : '<span style="color:#e53935">●</span>'}</div></div><div style="margin-top:6px;color:#333">${(m.text.length>120)? (m.text.slice(0,120)+'...') : m.text}</div>`;
+        (function(index){ item.addEventListener('click', ()=>{ showAdminMessage(index); }); })(i);
+        list.appendChild(item);
+    }
+    updateNotifCount();
+}
+
+function showAdminMessage(index){
+    const msgs = getAnonMessages();
+    const m = msgs[index];
+    if(!m) return;
+    // mark read
+    msgs[index].read = true; saveAnonMessages(msgs);
+    // overlay
+    const overlay = document.createElement('div');
+    overlay.style.position='fixed'; overlay.style.left=0; overlay.style.top=0; overlay.style.right=0; overlay.style.bottom=0; overlay.style.background='rgba(0,0,0,0.6)'; overlay.style.display='flex'; overlay.style.alignItems='center'; overlay.style.justifyContent='center'; overlay.style.zIndex=9999;
+    const box = document.createElement('div'); box.style.background='#fff'; box.style.padding='18px'; box.style.borderRadius='10px'; box.style.maxWidth='640px'; box.style.width='92%';
+    const inner = document.createElement('div'); inner.innerHTML = `<h3>ข้อความ</h3><div style="white-space:pre-wrap;margin-top:8px">${m.text}</div><div style="margin-top:12px;display:flex;gap:8px"><button id="closeMsgBtn">ปิด</button><button id="deleteMsgBtn" style="background:#e53935;color:#fff">ลบข้อความนี้</button></div>`;
+    box.appendChild(inner); overlay.appendChild(box); document.body.appendChild(overlay);
+    document.getElementById('closeMsgBtn').onclick = ()=>{ document.body.removeChild(overlay); renderAdminNotifs(); };
+    document.getElementById('deleteMsgBtn').onclick = ()=>{ if(!confirm('จะลบข้อความนี้จริงหรือไม่?')) return; msgs.splice(index,1); saveAnonMessages(msgs); document.body.removeChild(overlay); renderAdminNotifs(); };
+}
+
+function clearNotifs(){ if(!confirm('ล้างข้อความทั้งหมด?')) return; localStorage.removeItem('anon_messages'); renderAdminNotifs(); }
+
+// init counts on load
+updateNotifCount();
+</script>
+
+</body>
+</html>
